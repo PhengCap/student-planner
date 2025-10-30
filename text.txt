@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Planner — Focus Edition (Local)</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#2dd4bf; --accent2:#ff6b6b; --paper:#f7efe8;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color-scheme: dark;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; background:linear-gradient(180deg,var(--bg), #071028);
+      color:#e6eef6; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+      padding:28px;
+    }
+    .wrap{
+      max-width:1200px;margin:0 auto; display:grid; gap:20px;
+      grid-template-columns: 360px 1fr;
+    }
+
+    header{
+      grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+      gap:12px;
+    }
+    .brand{display:flex; gap:12px; align-items:center}
+    .logo{
+      width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+      display:flex;align-items:center;justify-content:center;font-weight:700;color:#062022;font-size:20px;
+      box-shadow:0 6px 20px rgba(0,0,0,0.4);
+    }
+    h1{margin:0;font-size:20px}
+    .controls{display:flex;gap:10px;align-items:center}
+    button{background:var(--glass); border:1px solid rgba(255,255,255,0.04); padding:8px 10px;border-radius:8px;color:inherit;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent),#29c6a6); color:#072022; font-weight:600; border:0}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px; border-radius:12px; box-shadow: 0 6px 18px rgba(2,6,23,0.6);}
+    aside{display:flex;flex-direction:column;gap:14px}
+    .small{font-size:13px;color:var(--muted)}
+
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .stat{padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(0,0,0,0.15),transparent)}
+    .list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;padding-right:6px}
+    .list .row{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    label.smallInput{display:flex;flex-direction:column;gap:6px;font-size:13px}
+    input,select,textarea{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:inherit}
+    .form-row{display:flex;gap:8px}
+    .muted{color:var(--muted);font-size:13px}
+    .pill{display:inline-block;padding:6px 8px;border-radius:20px;background:rgba(255,255,255,0.03);font-size:13px}
+    table{width:100%;border-collapse:collapse}
+    td,th{padding:8px;text-align:left;border-bottom:1px dashed rgba(255,255,255,0.02);font-size:13px}
+    .grid-3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+    .tag{font-size:12px;padding:6px;border-radius:8px}
+    .due-soon{color:var(--accent2);font-weight:600}
+    .done{opacity:0.55;text-decoration:line-through}
+    footer{grid-column:1/-1;display:flex;justify-content:center;padding-top:10px;color:var(--muted);font-size:13px}
+
+    /* Print-friendly */
+    @media print{
+      body{background:white;color:black}
+      .wrap{max-width:800px}
+      header, .controls, button{display:none}
+      .card{box-shadow:none;border-radius:0;background:white}
+    }
+
+    /* tiny responsive */
+    @media (max-width:980px){
+      .wrap{grid-template-columns:1fr; padding:16px}
+      aside{order:2}
+      main{order:1}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">SD</div>
+        <div>
+          <h1>Student Planner — Focus Edition</h1>
+          <div class="small">Quick dashboard • Local-only • Exportable JSON</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="btnExport">Export JSON</button>
+        <button id="btnImport">Import JSON</button>
+        <button id="btnPrint" class="primary">Print / PDF</button>
+      </div>
+    </header>
+
+    <aside>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">GPA (weighted)</div>
+            <div id="gpaLarge" style="font-size:24px;font-weight:700">—</div>
+            <div class="muted" id="gpaDetails">0 credits</div>
+          </div>
+          <div style="text-align:right">
+            <div class="small">Today</div>
+            <div id="todayDate" class="pill"></div>
+            <div style="margin-top:8px"><button id="addTaskBtn">+ Task</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="small" style="margin-bottom:10px">Courses</div>
+        <div class="list" id="coursesList"></div>
+        <div style="margin-top:10px" class="form-row">
+          <input id="courseName" placeholder="Course name" />
+          <input id="courseCredits" placeholder="Credits" style="width:70px" type="number" min="0"/>
+        </div>
+        <div style="margin-top:8px" class="form-row">
+          <input id="courseGrade" placeholder="Current % (optional)" style="width:120px" type="number" min="0" max="100"/>
+          <button id="addCourse">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="small" style="margin-bottom:8px">Upcoming due</div>
+        <div id="upcoming" class="list"></div>
+      </div>
+
+      <div class="card">
+        <div class="small" style="margin-bottom:8px">Quick actions</div>
+        <div style="display:flex;gap:8px">
+          <button id="clearAll">Clear all</button>
+          <button id="sampleData">Load sample</button>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="card" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Dashboard</div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <div class="pill" id="taskCount">0 tasks</div>
+              <div class="pill" id="assignCount">0 assignments</div>
+              <div class="pill" id="habitCount">0 habits</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="viewSelect">
+              <option value="today">Today</option>
+              <option value="week">Weekly</option>
+              <option value="assignments">Assignments</option>
+              <option value="tasks">Tasks</option>
+              <option value="budget">Budget</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mainArea" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card" style="display:flex;gap:12px;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Add Assignment</div>
+            <div class="muted">Attach to course, set points & due date</div>
+          </div>
+          <div>
+            <button id="addAssignmentBtn">+ Assignment</button>
+          </div>
+        </div>
+
+        <div style="margin-top:8px" class="grid-3">
+          <input id="asstTitle" placeholder="Title"/>
+          <select id="asstCourse"><option value="">No course</option></select>
+          <input id="asstDue" type="date"/>
+        </div>
+
+        <div style="margin-top:8px" class="grid-3">
+          <input id="asstPointsEarned" placeholder="Points earned" type="number"/>
+          <input id="asstPointsPossible" placeholder="Points possible" type="number"/>
+          <select id="asstPriority">
+            <option>Low</option><option selected>Medium</option><option>High</option>
+          </select>
+        </div>
+
+        <div style="margin-top:8px;display:flex;gap:8px;">
+          <button id="saveAssignment">Save assignment</button>
+          <button id="saveAndComplete" class="primary">Save & mark done</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><div class="small">Tasks</div><div class="muted">Quick todos and study blocks</div></div>
+          <div><button id="addTaskInline">+ Task</button></div>
+        </div>
+        <div id="tasksArea" style="margin-top:10px"></div>
+      </div>
+
+    </main>
+
+    <footer>Student Planner — export JSON to backup. Local-only storage. Built for speed.</footer>
+  </div>
+
+  <input id="fileInput" type="file" accept="application/json" style="display:none" />
+
+<script>
+(() => {
+  // --- Data model & persistence
+  const STORAGE_KEY = 'sd_planner_v1';
+  const uid = (n=>`${Date.now().toString(36)}_${Math.random().toString(36).slice(2,8)}`);
+
+  const defaults = {
+    courses: [],
+    assignments: [],
+    tasks: [],
+    habits: [],
+    budget: []
+  };
+
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return JSON.parse(JSON.stringify(defaults));
+      return JSON.parse(raw);
+    } catch(e){ console.error(e); return JSON.parse(JSON.stringify(defaults)); }
+  }
+  function save(state){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+  }
+
+  let state = load();
+
+  // --- Utilities
+  function $id(n){return document.getElementById(n)}
+  function fmtDate(d){ if(!d) return ''; const dt = new Date(d); return dt.toLocaleDateString();}
+  function daysBetween(d1, d2 = new Date()){ // d1 - today
+    const oneDay = 24*60*60*1000;
+    const a = new Date(d1).setHours(0,0,0,0);
+    const b = new Date(d2).setHours(0,0,0,0);
+    return Math.round((a - b) / oneDay);
+  }
+  function letterFromPercent(p){
+    if(p === null || p === undefined || p === '') return '';
+    p = Number(p);
+    if(isNaN(p)) return '';
+    if(p >= 93) return 'A'
+    if(p >= 90) return 'A-'
+    if(p >= 87) return 'B+'
+    if(p >= 83) return 'B'
+    if(p >= 80) return 'B-'
+    if(p >= 77) return 'C+'
+    if(p >= 73) return 'C'
+    if(p >= 70) return 'C-'
+    if(p >= 60) return 'D'
+    return 'F'
+  }
+  function gpaPointsFromPercent(p){
+    if(p === null || p === undefined || p === '') return 0;
+    p = Number(p);
+    if(isNaN(p)) return 0;
+    if(p >= 93) return 4.0
+    if(p >= 90) return 3.7
+    if(p >= 87) return 3.3
+    if(p >= 83) return 3.0
+    if(p >= 80) return 2.7
+    if(p >= 77) return 2.3
+    if(p >= 73) return 2.0
+    if(p >= 70) return 1.7
+    if(p >= 60) return 1.0
+    return 0
+  }
+
+  // --- Rendering functions
+  function renderCoursesList(){
+    const el = $id('coursesList'); el.innerHTML = '';
+    state.courses.forEach(c=>{
+      const r = document.createElement('div');
+      r.className = 'row';
+      r.innerHTML = `
+        <div style="min-width:0">
+          <div style="font-weight:700">${escapeHtml(c.name)}</div>
+          <div class="small muted">${c.instructor || ''} • ${c.credits || 0} cr • ${c.semester || ''}</div>
+        </div>
+        <div style="text-align:right">
+          <div>${c.grade !== '' && c.grade !== undefined ? (c.grade+'%') : '<span class="muted">—</span>'}</div>
+          <div class="small">${letterFromPercent(c.grade) || '—'} • ${gpaPointsFromPercent(c.grade)}</div>
+          <div style="margin-top:6px"><button data-id="${c.id}" class="editCourse">Edit</button> <button data-id="${c.id}" class="delCourse">Del</button></div>
+        </div>
+      `;
+      el.appendChild(r);
+    });
+    refreshCourseSelect();
+  }
+
+  function renderUpcoming(){
+    const el = $id('upcoming'); el.innerHTML = '';
+    const soon = state.assignments.slice().sort((a,b)=>new Date(a.due||0)-new Date(b.due||0)).slice(0,6);
+    soon.forEach(a=>{
+      const days = daysBetween(a.due);
+      const r = document.createElement('div');
+      r.className = 'row';
+      r.innerHTML = `<div style="min-width:0"><div style="font-weight:700">${escapeHtml(a.title)}</div>
+        <div class="small muted">${a.courseName || '—'} • ${fmtDate(a.due)}</div></div>
+        <div style="text-align:right">
+          <div class="${days <= 2 && days >= 0 ? 'due-soon' : ''}">${days < 0 ? 'Overdue' : (days===0 ? 'Today' : 'in '+days+'d')}</div>
+          <div style="margin-top:6px"><button data-id="${a.id}" class="gotoAsst">Open</button></div>
+        </div>`;
+      el.appendChild(r);
+    });
+  }
+
+  function renderMain(){
+    const view = $id('viewSelect').value;
+    const main = $id('mainArea'); main.innerHTML = '';
+
+    if(view === 'today'){
+      const today = document.createElement('div');
+      today.innerHTML = `<div class="small">Today — tasks & assignments</div>`;
+      const list = document.createElement('div'); list.style.marginTop='10px';
+
+      const todayTasks = state.tasks.filter(t=>{
+        if(t.status === 'Done') return false;
+        if(!t.due) return true;
+        const days = daysBetween(t.due);
+        return days <= 0 && days >= -1; // due today or no due
+      });
+      const todayAssts = state.assignments.filter(a=> {
+        const days = daysBetween(a.due);
+        return days <= 0 && days >= -1 && a.status !== 'Done';
+      });
+
+      list.innerHTML = `<div style="display:flex;gap:8px"><div style="flex:1">
+        <div class="small">Tasks (${todayTasks.length})</div>
+        <div>${todayTasks.map(t=>`<div style="padding:8px;border-radius:8px;margin-top:8px;background:rgba(255,255,255,0.02)">
+          <div style="display:flex;justify-content:space-between"><div><strong>${escapeHtml(t.title)}</strong><div class="muted">${t.priority||''} • ${t.tags||''}</div></div>
+          <div><button data-id="${t.id}" class="markDone">✓</button></div></div>
+        </div>`).join('')}</div>
+        </div>
+        <div style="width:18px"></div>
+        <div style="flex:1">
+        <div class="small">Due Now (${todayAssts.length})</div>
+        <div>${todayAssts.map(a=>`<div style="padding:8px;border-radius:8px;margin-top:8px;background:rgba(255,255,255,0.02)">
+          <div style="display:flex;justify-content:space-between"><div><strong>${escapeHtml(a.title)}</strong><div class="muted">${escapeHtml(a.courseName)||''} • ${fmtDate(a.due)}</div></div>
+          <div><button data-id="${a.id}" class="openAsst">Open</button></div></div>
+        </div>`).join('')}</div>
+        </div></div>`;
+
+      main.appendChild(today);
+      main.appendChild(list);
+    } else if(view === 'week'){
+      const week = document.createElement('div');
+      week.innerHTML = `<div class="small">Weekly view — assignments & tasks</div>`;
+      const grid = document.createElement('div');
+      grid.style.display='grid';
+      grid.style.gridTemplateColumns='repeat(7,1fr)';
+      grid.style.gap='8px';
+      // build 7 days
+      for(let i=0;i<7;i++){
+        const day = new Date(); day.setHours(0,0,0,0); day.setDate(day.getDate()+i);
+        const dayHtml = state.assignments.filter(a=> {
+          const d = new Date(a.due); d.setHours(0,0,0,0);
+          return d.getTime() === day.getTime();
+        }).map(a=>`<div style="padding:6px;border-radius:8px;background:rgba(255,255,255,0.02);margin-top:6px"><strong>${escapeHtml(a.title)}</strong><div class="muted">${escapeHtml(a.courseName)||''}</div></div>`).join('');
+
+        grid.innerHTML += `<div class="card" style="padding:8px">
+          <div style="font-weight:700">${day.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>
+          <div class="small muted">${dayHtml || '<span class="muted">No assignments</span>'}</div>
+        </div>`;
+      }
+      week.appendChild(grid);
+      main.appendChild(week);
+    } else if(view === 'assignments'){
+      const tbl = document.createElement('div');
+      tbl.innerHTML = `<div class="small">Assignments (${state.assignments.length})</div>`;
+      const rows = state.assignments.slice().sort((a,b)=>new Date(a.due||0)-new Date(b.due||0)).map(a=>{
+        const percent = (a.pointsPossible>0) ? Math.round((a.pointsEarned||0)/a.pointsPossible*10000)/100 : '';
+        const days = daysBetween(a.due);
+        return `<div class="row" style="margin-top:8px">
+          <div style="min-width:0"><strong>${escapeHtml(a.title)}</strong><div class="muted">${escapeHtml(a.courseName)||''} • ${a.type || ''}</div></div>
+          <div style="text-align:right">
+            <div class="${days<=2 && days>=0 ? 'due-soon':''}">${fmtDate(a.due)} ${days<0 ? '<span class="muted">• Overdue</span>':''}</div>
+            <div class="small">${percent !== '' ? percent+'%' : ''} • ${a.status || ''}</div>
+            <div style="margin-top:6px"><button data-id="${a.id}" class="openAsst">Open</button> <button data-id="${a.id}" class="delAsst">Del</button></div>
+          </div>
+        </div>`;
+      }).join('');
+      tbl.innerHTML += `<div style="margin-top:8px">${rows}</div>`;
+      main.appendChild(tbl);
+    } else if(view === 'tasks'){
+      const area = document.createElement('div');
+      area.innerHTML = `<div class="small">All tasks (${state.tasks.length})</div>`;
+      const rows = state.tasks.map(t=>`<div class="row" style="margin-top:8px">
+        <div style="min-width:0"><strong class="${t.status==='Done'?'done':''}">${escapeHtml(t.title)}</strong><div class="muted">${t.priority||''} • ${t.timeEstimate? t.timeEstimate+'m':''}</div></div>
+        <div style="text-align:right"><div class="small">${t.status||''}</div><div style="margin-top:6px"><button data-id="${t.id}" class="markDone">${t.status==='Done'?'Undo':'✓'}</button> <button data-id="${t.id}" class="delTask">Del</button></div></div>
+      </div>`).join('');
+      area.innerHTML += `<div style="margin-top:8px">${rows}</div>`;
+      main.appendChild(area);
+    } else if(view === 'budget'){
+      const bud = document.createElement('div');
+      bud.innerHTML = `<div class="small">Budget entries (${state.budget.length})</div>`;
+      const rows = state.budget.map(b=>`<div class="row" style="margin-top:8px">
+        <div style="min-width:0"><strong>${b.category}</strong><div class="muted">${fmtDate(b.date)} • ${b.type}</div></div>
+        <div style="text-align:right"><div style="font-weight:700">${b.amount.toFixed(2)}</div><div style="margin-top:6px"><button data-id="${b.id}" class="delBudget">Del</button></div></div>
+      </div>`).join('');
+      bud.innerHTML += `<div style="margin-top:8px">${rows}</div>`;
+      main.appendChild(bud);
+    }
+  }
+
+  function renderTasksArea(){
+    const el = $id('tasksArea');
+    el.innerHTML = '';
+    state.tasks.slice().forEach(t=>{
+      const r = document.createElement('div');
+      r.className='row';
+      r.innerHTML = `<div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" ${t.status==='Done'?'checked':''} data-id="${t.id}" class="chkTask"/>
+          <div style="min-width:0"><strong class="${t.status==='Done'?'done':''}">${escapeHtml(t.title)}</strong><div class="small muted">${t.tags||''} • ${t.priority||''}</div></div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="small">${t.due?fmtDate(t.due):''}</div>
+        <div style="margin-top:6px"><button data-id="${t.id}" class="delTask">Del</button></div>
+      </div>`;
+      el.appendChild(r);
+    })
+  }
+
+  function renderFooterCounts(){
+    $id('taskCount').innerText = `${state.tasks.filter(t=>t.status!=='Done').length} tasks`;
+    $id('assignCount').innerText = `${state.assignments.filter(a=>a.status!=='Done').length} assignments`;
+    $id('habitCount').innerText = `${state.habits.length} habits`;
+  }
+
+  function refreshCourseSelect(){
+    const sel = $id('asstCourse'); sel.innerHTML = '<option value="">No course</option>';
+    state.courses.forEach(c=>{
+      const o = document.createElement('option');
+      o.value = c.id; o.innerText = c.name;
+      sel.appendChild(o);
+    });
+  }
+
+  function render(){
+    // general
+    const now = new Date();
+    $id('todayDate').innerText = now.toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'});
+    renderCoursesList();
+    renderUpcoming();
+    renderMain();
+    renderTasksArea();
+    renderFooterCounts();
+    renderGPA();
+  }
+
+  function renderGPA(){
+    // weighted GPA across courses that have grade and credits
+    let totalCredits = 0, totalPoints = 0;
+    state.courses.forEach(c=>{
+      const credits = Number(c.credits)||0;
+      const pts = gpaPointsFromPercent(c.grade);
+      totalCredits += credits;
+      totalPoints += pts * credits;
+    });
+    const gpa = totalCredits>0 ? Math.round((totalPoints/totalCredits)*100)/100 : 0;
+    $id('gpaLarge').innerText = totalCredits>0 ? gpa.toFixed(2) : '—';
+    $id('gpaDetails').innerText = totalCredits>0 ? `${totalCredits} credits • ${state.courses.length} courses` : 'No graded courses yet';
+  }
+
+  // --- Event wiring
+  function wire(){
+    $id('addCourse').addEventListener('click', ()=>{
+      const name = $id('courseName').value.trim();
+      if(!name) return alert('Give course a name');
+      const credits = Number($id('courseCredits').value) || 0;
+      const grade = $id('courseGrade').value.trim() === '' ? '' : Number($id('courseGrade').value);
+      const c = { id: uid(), name, credits, grade, instructor:'', semester:'', created:new Date().toISOString() };
+      state.courses.push(c);
+      save(state);
+      // clear
+      $id('courseName').value=''; $id('courseCredits').value=''; $id('courseGrade').value='';
+    });
+
+    document.body.addEventListener('click', (e)=>{
+      const el = e.target;
+      if(el.matches('.delCourse')) {
+        const id = el.getAttribute('data-id');
+        state.courses = state.courses.filter(c=>c.id!==id);
+        // detach relations
+        state.assignments.forEach(a=>{ if(a.courseId===id){ a.courseId=''; a.courseName=''; }});
+        save(state);
+      }
+      if(el.matches('.editCourse')) {
+        const id = el.getAttribute('data-id');
+        const course = state.courses.find(c=>c.id===id);
+        if(!course) return;
+        const nm = prompt('Course name', course.name);
+        if(nm===null) return;
+        course.name = nm;
+        const cr = prompt('Credits', course.credits||0);
+        if(cr!==null) course.credits = Number(cr)||0;
+        const gr = prompt('Current % (leave blank to remove)', course.grade||'');
+        if(gr!==null) course.grade = gr===''? '': Number(gr);
+        save(state);
+      }
+      if(el.matches('.gotoAsst') || el.matches('.openAsst')){
+        const id = el.getAttribute('data-id');
+        alert('Open assignment details panel — feature can be extended. Assignment id: '+id);
+      }
+      if(el.matches('.delAsst')){
+        const id = el.getAttribute('data-id');
+        state.assignments = state.assignments.filter(a=>a.id!==id);
+        save(state);
+      }
+      if(el.matches('.delTask')){
+        const id = el.getAttribute('data-id');
+        state.tasks = state.tasks.filter(t=>t.id!==id);
+        save(state);
+      }
+      if(el.matches('.markDone')){
+        const id = el.getAttribute('data-id');
+        const t = state.tasks.find(x=>x.id===id);
+        if(!t) return;
+        t.status = t.status === 'Done' ? 'To Do' : 'Done';
+        save(state);
+      }
+    });
+
+    $id('addAssignmentBtn').addEventListener('click', ()=>{
+      const title = $id('asstTitle').value.trim() || 'Untitled';
+      const courseId = $id('asstCourse').value || '';
+      const courseName = courseId ? (state.courses.find(c=>c.id===courseId)||{}).name : '';
+      const due = $id('asstDue').value || '';
+      const pe = Number($id('asstPointsEarned').value) || 0;
+      const pp = Number($id('asstPointsPossible').value) || 0;
+      const priority = $id('asstPriority').value || 'Medium';
+      const a = { id: uid(), title, courseId, courseName, due, pointsEarned:pe, pointsPossible:pp, priority, status:'To Do', type:'Assignment', created: new Date().toISOString() };
+      state.assignments.push(a);
+      save(state);
+      // clear
+      $id('asstTitle').value=''; $id('asstPointsEarned').value=''; $id('asstPointsPossible').value=''; $id('asstDue').value='';
+    });
+
+    $id('saveAndComplete').addEventListener('click', ()=>{
+      $id('addAssignmentBtn').click();
+      const last = state.assignments[state.assignments.length-1];
+      if(last) last.status = 'Done';
+      save(state);
+    });
+
+    $id('addTaskBtn').addEventListener('click', ()=> {
+      const title = prompt('Task title');
+      if(!title) return;
+      const t = { id: uid(), title, status:'To Do', priority:'Medium', tags:'', due:'', created:new Date().toISOString() };
+      state.tasks.push(t);
+      save(state);
+    });
+
+    $id('addTaskInline').addEventListener('click', ()=> {
+      const title = prompt('Task title (quick add)');
+      if(!title) return;
+      const t = { id: uid(), title, status:'To Do', priority:'Medium', tags:'', due:'', created:new Date().toISOString() };
+      state.tasks.push(t);
+      save(state);
+    });
+
+    document.body.addEventListener('change', (e)=>{
+      const el = e.target;
+      if(el.matches('.chkTask')){
+        const id = el.getAttribute('data-id');
+        const t = state.tasks.find(x=>x.id===id);
+        if(t) {
+          t.status = el.checked ? 'Done' : 'To Do';
+          save(state);
+        }
+      }
+    });
+
+    $id('viewSelect').addEventListener('change', renderMain);
+
+    $id('btnExport').addEventListener('click', ()=> {
+      const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'student-planner-export.json'; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 5000);
+    });
+
+    $id('btnImport').addEventListener('click', ()=> {
+      $id('fileInput').click();
+    });
+
+    $id('fileInput').addEventListener('change', (ev)=>{
+      const f = ev.target.files[0];
+      if(!f) return;
+      const reader = new FileReader();
+      reader.onload = (e)=> {
+        try {
+          const data = JSON.parse(e.target.result);
+          if(confirm('Import will overwrite current planner. Continue?')) {
+            state = data;
+            save(state);
+          }
+        } catch(err){ alert('Invalid file'); }
+      };
+      reader.readAsText(f);
+      ev.target.value = '';
+    });
+
+    $id('clearAll').addEventListener('click', ()=> {
+      if(confirm('Clear all planner data? This cannot be undone.')) {
+        state = JSON.parse(JSON.stringify(defaults));
+        save(state);
+      }
+    });
+
+    $id('sampleData').addEventListener('click', ()=> {
+      if(!confirm('Load sample data (will append to current state)?')) return;
+      // add sample
+      const c1 = { id: uid(), name:'Intro to Biology', credits:3, grade:88, instructor:'Dr. Lane', semester:'Fall' };
+      const c2 = { id: uid(), name:'Calculus I', credits:4, grade:92, instructor:'Prof. Amir', semester:'Fall' };
+      state.courses.push(c1, c2);
+      state.assignments.push(
+        { id: uid(), title:'Lab report 2', courseId:c1.id, courseName:c1.name, due: offsetDate(2), pointsEarned:0, pointsPossible:100, priority:'High', status:'To Do'},
+        { id: uid(), title:'Quiz 3', courseId:c2.id, courseName:c2.name, due: offsetDate(5), pointsEarned:0, pointsPossible:20, priority:'Medium', status:'To Do'}
+      );
+      state.tasks.push({ id: uid(), title:'Review lecture notes', status:'To Do', priority:'Medium', tags:'review', created:new Date().toISOString() });
+      state.habits.push({ id: uid(), name:'Study 1hr', frequency:'Daily', lastDone: ''});
+      state.budget.push({ id: uid(), date:new Date().toISOString(), category:'Supplies', amount:24.99, type:'Expense' });
+      save(state);
+    });
+
+    $id('btnPrint').addEventListener('click', ()=> window.print());
+
+    // keyboard shortcut: ctrl+e export
+    document.addEventListener('keydown', (e)=>{
+      if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='e'){
+        e.preventDefault();
+        $id('btnExport').click();
+      }
+    });
+  }
+
+  // --- small helpers
+  function offsetDate(days){
+    const d = new Date(); d.setDate(d.getDate()+days); d.setHours(0,0,0,0);
+    return d.toISOString().slice(0,10);
+  }
+  function escapeHtml(s){
+    if(!s && s!==0) return '';
+    return String(s).replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[m]);
+  }
+
+  // bootstrap: render once, wire events
+  function init(){ wire(); render(); }
+
+  // expose save for dev console
+  window.sdPlanner = { load, saveState:()=>save(state), getState: ()=>state, setState:(s)=>{ state=s; save(state); } };
+
+  init();
+})();
+</script>
+</body>
+</html>
